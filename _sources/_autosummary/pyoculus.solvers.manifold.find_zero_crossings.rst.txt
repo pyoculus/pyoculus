@@ -1,0 +1,6 @@
+pyoculus.solvers.manifold.find\_zero\_crossings
+===============================================
+
+.. currentmodule:: pyoculus.solvers.manifold
+
+.. autofunction:: find_zero_crossings
