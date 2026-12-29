@@ -61,7 +61,7 @@ class AnalyticCylindricalBfield(CylindricalBfield):
         "circular-current-loop": A_circularcurrentloop,
     }
 
-    def __init__(self, R, Z, sf, shear, perturbations_args=list()):
+    def __init__(self, R, Z, sf, shear, perturbations_args=None):
         """
         Args:
             R (float): Major radius of the magnetic axis of the equilibrium field
@@ -89,21 +89,17 @@ class AnalyticCylindricalBfield(CylindricalBfield):
         self.dBdX_equilibrium = lambda rr: jnp.array(jacfwd(self.B_equilibrium)(rr))
 
         # Define the perturbations and the gradient of the resulting field sum
-        self._perturbations = [None] * len(perturbations_args)
-        for pertdic in perturbations_args:
-            if "R" not in pertdic.keys():
-                pertdic.update({"R": R})
-            if "Z" not in pertdic.keys():
-                pertdic.update({"Z": Z})
-
-        self.perturbations_args = perturbations_args
+        if perturbations_args is None:
+            perturbations_args = []
+        self.perturbations_args = [{"R": R, "Z": Z, **spec} for spec in perturbations_args]
+        self._perturbations = [None] * len(self.perturbations_args)
         self._initialize_perturbations()
 
         # Call the CylindricalBfield constructor
         super().__init__(Nfp=1)
 
     @classmethod
-    def with_new_axis(cls, R, Z, sf, shear, perturbations_args=list(), RZguess=None):
+    def with_new_axis(cls, R, Z, sf, shear, perturbations_args=None, RZguess=None):
         """
         Create a new AnalyticCylindricalBfield object whose axis location
         is found. 
@@ -113,6 +109,8 @@ class AnalyticCylindricalBfield(CylindricalBfield):
         on this new axis. 
         """
         from ..maps import CylindricalBfieldSection
+        if perturbations_args is None:
+            perturbations_args = []
         # check if there is an axis-shifting perturbation (circular-current-loop)
         if any('circular-current-loop' in pertdic['type'] for pertdic in perturbations_args):
             # create a field with the axis-shifting perturbations
@@ -124,11 +122,7 @@ class AnalyticCylindricalBfield(CylindricalBfield):
             # add the axis-located perturbations:
             other_perts = [pertdic for pertdic in perturbations_args if pertdic['type'] != 'circular-current-loop']
             for pert in other_perts:
-                if "R" not in pert.keys():
-                    pert.update({"R": new_R})
-                if "Z" not in pert.keys():
-                    pert.update({"Z": new_Z})
-                tmp_field.add_perturbation(pert)
+                tmp_field.add_perturbation({"R": new_R, "Z": new_Z, **pert})
             return tmp_field
         else:  # no axis-shifting perturbation
             return cls(R, Z, sf, shear, perturbations_args)
@@ -154,14 +148,14 @@ class AnalyticCylindricalBfield(CylindricalBfield):
     def set_perturbation(self, index, perturbation_args, find_axis=True):
         """Set the perturbation at index to be defined by perturbation_args"""
 
-        self.perturbations_args[index] = perturbation_args
+        self.perturbations_args[index] = perturbation_args.copy()
         # self.perturbations_args[index].update({"R": self.R0, "Z": self.Z0})
         self._initialize_perturbations(index)
 
     def add_perturbation(self, perturbation_args):
         """Add a new perturbation defined by perturbation_args"""
 
-        self.perturbations_args.append(perturbation_args)
+        self.perturbations_args.append(perturbation_args.copy())
         self._perturbations.append(None)
         # self.perturbations_args[-1].update({"R": self.R0, "Z": self.Z0})
         self._initialize_perturbations(
